@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6c4ad8"><title>مؤقت المذاكرة</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"Noto Sans Arabic","Segoe UI",Tahoma,sans-serif;background:linear-gradient(160deg,#6c4ad8,#b45fd6);min-height:100vh;color:#2a2340;padding:16px}
+.app{max-width:480px;margin:auto}
+h1{color:#fff;text-align:center;font-size:24px;margin:8px 0 14px}
+.card{background:#fff;border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:0 8px 24px #0003}
+.modes{display:flex;gap:6px;margin-bottom:10px}
+.modes button{flex:1;border:0;padding:9px 4px;border-radius:12px;background:#efe9ff;color:#6c4ad8;font:inherit;font-weight:700;font-size:14px}
+.modes button.on{background:#6c4ad8;color:#fff}
+.ring{position:relative;width:230px;height:230px;margin:6px auto}
+.ring svg{transform:rotate(-90deg)}
+.time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;direction:ltr}
+.time b{font-size:52px;font-variant-numeric:tabular-nums}.time span{font-size:14px;color:#7a6fa0;direction:rtl}
+.ctl{display:flex;gap:10px;justify-content:center;margin-top:8px}
+.ctl button{border:0;border-radius:14px;padding:12px 22px;font:inherit;font-weight:700;font-size:16px;background:#efe9ff;color:#6c4ad8}
+.ctl button.main{background:#6c4ad8;color:#fff;min-width:130px}
+select,input{font:inherit;width:100%;padding:10px;border-radius:12px;border:2px solid #e3dbff;background:#faf8ff;color:#2a2340}
+.row{display:flex;gap:8px;margin-top:8px}.row button{border:0;border-radius:12px;background:#6c4ad8;color:#fff;font:inherit;padding:0 16px;font-weight:700}
+h2{margin:0 0 10px;font-size:17px}
+.sub{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0ebff}
+.sub:last-child{border:0}.dot{width:12px;height:12px;border-radius:50%}
+.sub .n{flex:1}.sub .m{color:#7a6fa0;font-size:13px}
+.bar{height:6px;background:#f0ebff;border-radius:4px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%}
+.x{border:0;background:none;color:#c44;font-size:18px}
+.stats{display:flex;gap:8px;text-align:center}.stats div{flex:1;background:#faf8ff;border-radius:14px;padding:10px}
+.stats b{display:block;font-size:22px;color:#6c4ad8}.stats span{font-size:12px;color:#7a6fa0}
+.empty{color:#9a90b8;font-size:14px;text-align:center;padding:6px}
+</style></head><body><div class="app">
+<h1>⏱️ مؤقت المذاكرة</h1>
+<div class="card">
+ <div class="modes" id="modes"></div>
+ <div class="ring"><svg width="230" height="230"><circle cx="115" cy="115" r="104" fill="none" stroke="#efe9ff" stroke-width="14"/><circle id="pg" cx="115" cy="115" r="104" fill="none" stroke="#6c4ad8" stroke-width="14" stroke-linecap="round"/></svg>
+ <div class="time"><b id="t">25:00</b><span id="lbl"></span></div></div>
+ <select id="subj" aria-label="المادة"></select>
+ <div class="ctl"><button id="reset">إعادة</button><button class="main" id="go">ابدأ</button><button id="skip">تخطي</button></div>
+</div>
+<div class="card"><h2>📊 إنجازك النهاردة</h2><div class="stats"><div><b id="sToday">0</b><span>دقيقة</span></div><div><b id="sPom">0</b><span>جلسات</span></div><div><b id="sStreak">0</b><span>أيام متتالية</span></div></div></div>
+<div class="card"><h2>📚 موادي</h2><div id="list"></div>
+ <div class="row"><input id="newS" placeholder="اسم مادة جديدة" maxlength="30"><button id="add">إضافة</button></div></div>
+<div class="card"><h2>⚙️ الإعدادات (بالدقايق)</h2>
+ <div class="row"><input type="number" id="cfgF" min="1" max="120" aria-label="تركيز"><input type="number" id="cfgS" min="1" max="60" aria-label="راحة قصيرة"><input type="number" id="cfgL" min="1" max="60" aria-label="راحة طويلة"></div>
+ <div class="empty">تركيز / راحة قصيرة / راحة طويلة (بعد ٤ جلسات)</div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id),K='pomo.v1',COL=['#6c4ad8','#e0457b','#16a085','#f39c12','#2980b9','#8e44ad','#d35400'];
+const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+let S=JSON.parse(localStorage.getItem(K)||'null')||{subs:['رياضيات','عربي','إنجليزي'],log:{},cfg:{f:25,s:5,l:15},cur:0};
+const save=()=>localStorage.setItem(K,JSON.stringify(S));
+const MODES=[['تركيز','f'],['راحة قصيرة','s'],['راحة طويلة','l']];
+let mode=0,total=S.cfg.f*60,left=total,timer=null,end=0,count=0;
+const day=(d=new Date())=>d.toISOString().slice(0,10);
+function today(){return S.log[day()]||{}}
+function addLog(sub,min){const d=day();S.log[d]=S.log[d]||{};S.log[d][sub]=(S.log[d][sub]||0)+min;S.log[d]._p=(S.log[d]._p||0)+1;save()}
+function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function draw(){$('t').textContent=fmt(left);const c=2*Math.PI*104,p=$('pg');p.style.strokeDasharray=c;p.style.strokeDashoffset=c*(1-left/total);p.style.stroke=mode?'#16a085':'#6c4ad8';
+ $('lbl').textContent=MODES[mode][0];$('go').textContent=timer?'إيقاف مؤقت':'ابدأ';document.title=(timer?fmt(left)+' · ':'')+'مؤقت المذاكرة';
+ [...$('modes').children].forEach((b,i)=>b.classList.toggle('on',i==mode))}
+function setMode(m){stop();mode=m;total=left=S.cfg[MODES[m][1]]*60;draw()}
+function stop(){clearInterval(timer);timer=null}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.25,.5].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.2;o.start(a.currentTime+t);o.stop(a.currentTime+t+.15)});navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+function done(){stop();beep();if(mode==0){addLog(S.subs[S.cur]||'عام',S.cfg.f);count++;render();setMode(count%4==0?2:1)}else setMode(0)}
+$('go').onclick=()=>{if(timer){stop();draw();return}end=Date.now()+left*1000;timer=setInterval(()=>{left=Math.max(0,Math.round((end-Date.now())/1000));draw();if(!left)done()},250);draw()};
+$('reset').onclick=()=>setMode(mode);
+$('skip').onclick=()=>{if(mode==0&&total-left>=60){addLog(S.subs[S.cur]||'عام',Math.round((total-left)/60))}stop();setMode(mode==0?1:0);render()};
+$('add').onclick=()=>{const v=$('newS').value.trim();if(v&&!S.subs.includes(v)){S.subs.push(v);S.cur=S.subs.length-1;$('newS').value='';save();render()}};
+$('subj').onchange=e=>{S.cur=+e.target.value;save()};
+function streak(){let n=0,d=new Date();for(;;){const l=S.log[day(d)];if(l&&Object.keys(l).some(k=>k[0]!='_'))n++;else if(n||day(d)!=day())break;else{d.setDate(d.getDate()-1);continue}d.setDate(d.getDate()-1)}return n}
+function render(){const t=today(),subs=S.subs;
+ $('subj').innerHTML=subs.map((s,i)=>`<option value="${i}" ${i==S.cur?'selected':''}>${s.replace(/</g,'&lt;')}</option>`).join('');
+ const tot={};Object.values(S.log).forEach(d=>Object.keys(d).forEach(k=>{if(k[0]!='_')tot[k]=(tot[k]||0)+d[k]}));const mx=Math.max(1,...Object.values(tot));
+ $('list').innerHTML=subs.length?subs.map((s,i)=>`<div class="sub"><span class="dot" style="background:${COL[i%7]}"></span><div class="n">${s.replace(/</g,'&lt;')}<div class="bar"><i style="width:${(tot[s]||0)/mx*100}%;background:${COL[i%7]}"></i></div></div><span class="m">${AR(t[s]||0)} د اليوم · ${AR(tot[s]||0)} د إجمالي</span><button class="x" data-i="${i}" aria-label="حذف">✕</button></div>`).join(''):'<div class="empty">أضيفي مادة عشان تبدأي</div>';
+ document.querySelectorAll('.x').forEach(b=>b.onclick=()=>{if(confirm('تمسحي المادة؟')){S.subs.splice(+b.dataset.i,1);S.cur=0;save();render()}});
+ $('sToday').textContent=AR(Object.keys(t).filter(k=>k[0]!='_').reduce((a,k)=>a+t[k],0));$('sPom').textContent=AR(t._p||0);$('sStreak').textContent=AR(streak())}
+MODES.forEach((m,i)=>{const b=document.createElement('button');b.textContent=m[0];b.onclick=()=>setMode(i);$('modes').appendChild(b)});
+[['cfgF','f'],['cfgS','s'],['cfgL','l']].forEach(([id,k])=>{$(id).value=S.cfg[k];$(id).onchange=()=>{S.cfg[k]=Math.max(1,Math.min(120,+$(id).value||S.cfg[k]));$(id).value=S.cfg[k];save();if(!timer&&MODES[mode][1]==k)setMode(mode)}});
+render();draw();
+</script></body></html>
